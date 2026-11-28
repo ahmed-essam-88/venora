@@ -30,10 +30,10 @@ export function parseQuery(raw: string) {
   return out;
 }
 
-export function searchProducts(raw: string, limit = 12) {
+export async function searchProducts(raw: string, limit = 12) {
   const p = parseQuery(raw);
-  const rows = all<any>(`SELECT p.*, c.audience, c.kind, c.slug cat_slug, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image,
-      (SELECT group_concat(DISTINCT color) FROM variants WHERE product_id=p.id AND stock>0) colors,
+  const rows = await all<any>(`SELECT p.*, c.audience, c.kind, c.slug cat_slug, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image,
+      (SELECT string_agg(DISTINCT color, ',') FROM variants WHERE product_id=p.id AND stock>0) colors,
       (SELECT COALESCE(SUM(stock),0) FROM variants WHERE product_id=p.id) stock
     FROM products p JOIN categories c ON c.id=p.category_id JOIN vendors v ON v.id=p.vendor_id WHERE p.status='published' AND v.status='verified'`);
   const words = raw.toLowerCase().split(/[^a-z0-9\u0600-\u06ff']+/).filter((w) => w.length > 2);
@@ -70,14 +70,14 @@ export function colorMatch(a: string, b: string): { ok: boolean; rule: string } 
   if (Math.abs(diff - 120) < 20) return { ok: true, rule: 'triadic' };
   return { ok: false, rule: 'hues clash' };
 }
-export function outfitFor(productId: number) {
-  const p = get<any>(`SELECT p.*, c.audience, c.kind FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?`, productId);
+export async function outfitFor(productId: number) {
+  const p = await get<any>(`SELECT p.*, c.audience, c.kind FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?`, productId);
   if (!p) return null;
-  const base = get<any>('SELECT color_hex, color FROM variants WHERE product_id=? AND stock>0 ORDER BY id LIMIT 1', productId) || get<any>('SELECT color_hex, color FROM variants WHERE product_id=? LIMIT 1', productId);
+  const base = await get<any>('SELECT color_hex, color FROM variants WHERE product_id=? AND stock>0 ORDER BY id LIMIT 1', productId) || await get<any>('SELECT color_hex, color FROM variants WHERE product_id=? LIMIT 1', productId);
   const wantKinds = p.kind === 'clothing' ? ['shoes', 'accessories'] : p.kind === 'shoes' ? ['clothing', 'accessories'] : ['clothing', 'shoes'];
   const picks: any[] = [];
   for (const k of wantKinds) {
-    const cands = all<any>(`SELECT p.*, c.kind, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image,
+    const cands = await all<any>(`SELECT p.*, c.kind, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image,
         (SELECT color_hex FROM variants WHERE product_id=p.id AND stock>0 ORDER BY id LIMIT 1) hex, (SELECT color FROM variants WHERE product_id=p.id AND stock>0 ORDER BY id LIMIT 1) color
       FROM products p JOIN categories c ON c.id=p.category_id JOIN vendors v ON v.id=p.vendor_id
       WHERE p.status='published' AND v.status='verified' AND c.kind=? AND (c.audience=? OR c.audience='all') AND p.id!=? AND EXISTS (SELECT 1 FROM variants WHERE product_id=p.id AND stock>0)`, k, p.audience, productId);
@@ -86,18 +86,18 @@ export function outfitFor(productId: number) {
   return { base: { id: p.id, title: p.title_en, color: base.color }, picks, method: 'colour-wheel rules, no AI model used' };
 }
 
-export function recommendFor(userId: number | null, limit = 8) {
+export async function recommendFor(userId: number | null, limit = 8) {
   const seen = new Map<string, number>();
   const bump = (k: string, w: number) => seen.set(k, (seen.get(k) || 0) + w);
   if (userId) {
-    for (const r of all<any>(`SELECT c.id cid, c.audience FROM wishlist w JOIN products p ON p.id=w.product_id JOIN categories c ON c.id=p.category_id WHERE w.user_id=?`, userId)) { bump('c' + r.cid, 3); bump('a' + r.audience, 1); }
-    for (const r of all<any>(`SELECT p.category_id cid FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN variants v ON v.id=oi.variant_id JOIN products p ON p.id=v.product_id WHERE o.user_id=?`, userId)) bump('c' + r.cid, 2);
-    const prefs = JSON.parse(get<any>('SELECT prefs FROM users WHERE id=?', userId)?.prefs || '{}');
+    for (const r of await all<any>(`SELECT c.id cid, c.audience FROM wishlist w JOIN products p ON p.id=w.product_id JOIN categories c ON c.id=p.category_id WHERE w.user_id=?`, userId)) { bump('c' + r.cid, 3); bump('a' + r.audience, 1); }
+    for (const r of await all<any>(`SELECT p.category_id cid FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN variants v ON v.id=oi.variant_id JOIN products p ON p.id=v.product_id WHERE o.user_id=?`, userId)) bump('c' + r.cid, 2);
+    const prefs = JSON.parse((await get<any>('SELECT prefs FROM users WHERE id=?', userId))?.prefs || '{}');
     for (const a of prefs.audiences || []) bump('a' + a, 3);
     for (const c of prefs.colors || []) bump('col' + c, 2);
   }
-  const rows = all<any>(`SELECT p.*, c.audience, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image,
-      (SELECT group_concat(DISTINCT lower(color)) FROM variants WHERE product_id=p.id) colors,
+  const rows = await all<any>(`SELECT p.*, c.audience, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image,
+      (SELECT string_agg(DISTINCT lower(color), ',') FROM variants WHERE product_id=p.id) colors,
       (SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN variants v ON v.id=oi.variant_id WHERE v.product_id=p.id) sold,
       (SELECT COALESCE(SUM(stock),0) FROM variants WHERE product_id=p.id) stock
     FROM products p JOIN categories c ON c.id=p.category_id JOIN vendors v ON v.id=p.vendor_id WHERE p.status='published' AND v.status='verified'`);

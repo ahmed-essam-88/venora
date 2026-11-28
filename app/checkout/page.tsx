@@ -6,9 +6,9 @@ import { setting } from '@/lib/db';
 import { JsonForm } from '@/components/client';
 export default async function Checkout({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const u = await needUser('/checkout'); const { locale, d, cur } = await ctx(); const sp = await searchParams;
-  let q; try { q = quote(u.id, sp.code); } catch { q = quote(u.id); }
+  let q; try { q = await quote(u.id, sp.code); } catch { q = await quote(u.id); }
   if (!q.lines.length) redirect('/cart');
-  const methods = [setting('cod_enabled', '1') === '1' && 'cod', setting('bank_enabled', '1') === '1' && 'bank_transfer'].filter(Boolean) as string[];
+  const methods = [await setting('cod_enabled', '1') === '1' && 'cod', await setting('bank_enabled', '1') === '1' && 'bank_transfer'].filter(Boolean) as string[];
   return (<div className="grid md:grid-cols-[1fr_340px] gap-10 max-w-5xl mx-auto"><div><h1 className="h-serif text-4xl mb-6">{d.checkout}</h1>
     <JsonForm url="/api/checkout" submit={`${d.checkout} · ${money(q.total, cur, locale)}`} extra={{ code: sp.code || null }} transform={(b) => b}
       fields={[{ name: 'name', label: d.name, required: true, value: u.name }, { name: 'phone', label: 'Phone', required: true }, { name: 'address', label: 'Address', required: true }, { name: 'city', label: 'City', required: true }, { name: 'country', label: 'Country', required: true, value: 'Egypt' },

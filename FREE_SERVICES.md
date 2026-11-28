@@ -4,7 +4,8 @@ Every dependency below is open source and free. No card is needed for any of the
 
 | Item | Cost | Notes / limits | Replacement |
 |---|---|---|---|
-| Node.js 22 + `node:sqlite` | Free (MIT) | Database is one file; one server process writes at a time | PostgreSQL port in `migrations/postgres/` (untested) |
+| Node.js 22 + PGlite (Postgres in WASM, Apache-2.0) | Free | Local single-process database in `data/pglite`; one writer at a time | Any PostgreSQL via `DATABASE_URL` |
+| Neon Postgres, Free plan (via Vercel Storage) | Free, no card required (1 GB storage, 100 CU-hours per project, as shown on the plan page when created) | Used only for the Vercel demo; databases idle-suspend and wake on the next request; limits may change | Any PostgreSQL, or local PGlite |
 | Next.js, React, Tailwind CSS, Recharts, lucide-react, zod, pdfkit | Free (MIT/Apache/ISC) | none | none needed |
 | @node-rs/argon2 | Free (MIT) | Argon2id password hashing, native prebuilt binaries | `bcryptjs` |
 | Ollama + open models (optional) | Free | Runs on your machine; model licence applies (Qwen2.5 1.5B is Apache-2.0). Needs 2 to 4 GB RAM for small models, CPU works, GPU optional | any other local model |

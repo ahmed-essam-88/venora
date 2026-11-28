@@ -7,16 +7,16 @@ import { RevenueChart } from '@/components/Charts';
 import { ProductForm } from '@/components/ProductForm';
 export default async function Vendor() {
   const u = await needRole('vendor', '/vendor'); const { locale, cur } = await ctx();
-  const v = get<any>('SELECT * FROM vendors WHERE user_id=?', u.id);
+  const v = await get<any>('SELECT * FROM vendors WHERE user_id=?', u.id);
   if (!v) return <p>No store yet. <a className="underline" href="/sell">Apply</a></p>;
   if (v.status !== 'verified') return <div className="card max-w-lg"><h1 className="h-serif text-2xl">{v.store_name}</h1><p className="mt-2 text-sm">Status: <b>{v.status}</b>. You can publish products once an administrator verifies your store.</p></div>;
-  const r = revenueReport(v.id); const m = (c: number) => money(c, cur, locale);
-  const products = all<any>('SELECT p.*, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image FROM products p WHERE vendor_id=? ORDER BY id DESC', v.id);
-  const variants = all<any>('SELECT va.* FROM variants va JOIN products p ON p.id=va.product_id WHERE p.vendor_id=?', v.id);
-  const items = all<any>(`SELECT oi.*, o.number, o.status ostatus, o.ship_name, o.ship_address, o.ship_city, o.ship_phone, p.status pstatus, p.method FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN payments p ON p.order_id=o.id WHERE oi.vendor_id=? ORDER BY oi.id DESC LIMIT 100`, v.id);
-  const rets = all<any>(`SELECT r.*, oi.title, oi.size, oi.color, o.number FROM returns r JOIN order_items oi ON oi.id=r.order_item_id JOIN orders o ON o.id=oi.order_id WHERE oi.vendor_id=? ORDER BY r.id DESC`, v.id);
-  const cats = all<any>('SELECT slug,name_en FROM categories WHERE kind!=\'collection\'');
-  return (<div className="space-y-12"><div><h1 className="h-serif text-4xl">{v.store_name}</h1><p className="text-sm text-ink/60">Commission: {v.commission_pct ?? Number(get<any>(`SELECT value FROM settings WHERE key='commission_pct'`).value)}%</p></div>
+  const r = await revenueReport(v.id); const m = (c: number) => money(c, cur, locale);
+  const products = await all<any>('SELECT p.*, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image FROM products p WHERE vendor_id=? ORDER BY id DESC', v.id);
+  const variants = await all<any>('SELECT va.* FROM variants va JOIN products p ON p.id=va.product_id WHERE p.vendor_id=?', v.id);
+  const items = await all<any>(`SELECT oi.*, o.number, o.status ostatus, o.ship_name, o.ship_address, o.ship_city, o.ship_phone, p.status pstatus, p.method FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN payments p ON p.order_id=o.id WHERE oi.vendor_id=? ORDER BY oi.id DESC LIMIT 100`, v.id);
+  const rets = await all<any>(`SELECT r.*, oi.title, oi.size, oi.color, o.number FROM returns r JOIN order_items oi ON oi.id=r.order_item_id JOIN orders o ON o.id=oi.order_id WHERE oi.vendor_id=? ORDER BY r.id DESC`, v.id);
+  const cats = await all<any>('SELECT slug,name_en FROM categories WHERE kind!=\'collection\'');
+  return (<div className="space-y-12"><div><h1 className="h-serif text-4xl">{v.store_name}</h1><p className="text-sm text-ink/60">Commission: {v.commission_pct ?? Number((await get<any>(`SELECT value FROM settings WHERE key='commission_pct'`)).value)}%</p></div>
     <section className="grid grid-cols-2 md:grid-cols-4 gap-3">{[['Paid sales', m(r.gross)], ['Commission', m(r.commission)], ['Refunded', m(r.refunded)], ['Your payout', m(r.vendor_payout)], ['Awaiting payment', m(r.pending)]].map(([k, val]) => <div key={k} className="card"><p className="text-xs text-ink/60">{k}</p><p className="text-xl h-serif">{val}</p></div>)}</section>
     <RevenueChart data={r.daily} />
     <section><h2 className="h-serif text-2xl mb-3">Orders to process</h2><div className="overflow-x-auto"><table className="w-full text-sm"><tbody>{items.map((i) => (<tr key={i.id} className="border-t border-ink/10"><td className="py-2">{i.number}<br /><span className="text-xs text-ink/50">{i.ship_name}, {i.ship_city}, {i.ship_phone}</span></td><td>{i.title} {i.color}/{i.size} ×{i.qty}</td><td className="text-xs">{i.fulfilment}<br />pay: {i.pstatus.replace('_', ' ')}</td>

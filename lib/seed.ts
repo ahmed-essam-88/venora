@@ -32,45 +32,45 @@ const P: any[] = [
   [2, 'children-clothing', 'kids-winter-jacket', 'Padded Kids Jacket', 'جاكيت أطفال مبطن', 'Little Delta', 'jacket', 1250, 990, 'Recycled polyester fill', 'Machine wash 30°C', ['navy', 'mustard', 'red'], ['4Y', '6Y', '8Y', '10Y'], 'winter'],
 ];
 
-export function seedCatalog() {
-  tx(() => {
-    if (!get('SELECT 1 FROM settings WHERE key=?', 'currency')) {
+export async function seedCatalog() {
+  await tx(async () => {
+    if (!await get('SELECT 1 FROM settings WHERE key=?', 'currency')) {
       for (const [k, v] of Object.entries({ currency: 'EGP', commission_pct: '10', shipping_flat_cents: '6000', free_shipping_over_cents: '300000', cod_enabled: '1', bank_enabled: '1',
-        business_name: 'VENORA', business_details: 'Set your legal name, tax ID and address in Admin > Settings', bank_instructions: 'Set your bank name, account holder and IBAN in Admin > Settings. Customers submit their transfer reference; you verify it manually.' })) setSetting(k, v);
+        business_name: 'VENORA', business_details: 'Set your legal name, tax ID and address in Admin > Settings', bank_instructions: 'Set your bank name, account holder and IBAN in Admin > Settings. Customers submit their transfer reference; you verify it manually.' })) await setSetting(k, v);
     }
-    for (const c of cats) run('INSERT OR IGNORE INTO categories(slug,name_en,name_ar,audience,kind) VALUES (?,?,?,?,?)', ...c);
-    run(`INSERT OR IGNORE INTO discounts(code,kind,value,min_subtotal_cents) VALUES ('WELCOME10','percent',10,0)`);
-    run(`INSERT OR IGNORE INTO discounts(code,kind,value,min_subtotal_cents) VALUES ('SAVE200','fixed',20000,100000)`);
+    for (const c of cats) await run('INSERT INTO categories(slug,name_en,name_ar,audience,kind) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING', ...c);
+    await run(`INSERT INTO discounts(code,kind,value,min_subtotal_cents) VALUES ('WELCOME10','percent',10,0) ON CONFLICT DO NOTHING`);
+    await run(`INSERT INTO discounts(code,kind,value,min_subtotal_cents) VALUES ('SAVE200','fixed',20000,100000) ON CONFLICT DO NOTHING`);
   });
 }
 
 /** Demo vendors + products. Demo accounts get a published password only in demo mode. */
 export async function seedDemo(opts: { demoPassword: string }) {
-  seedCatalog();
-  if (get('SELECT 1 FROM products LIMIT 1')) return { skipped: true };
+  await seedCatalog();
+  if (await get('SELECT 1 FROM products LIMIT 1')) return { skipped: true };
   const pw = await hashPassword(opts.demoPassword);
   const vendors = [['nile-and-co', 'Nile & Co', 'Heritage menswear, cut in Cairo.', 'vendor1@venora.demo'], ['atelier-zein', 'Atelier Zein', 'Contemporary womenswear and accessories.', 'vendor2@venora.demo'], ['little-delta', 'Little Delta', 'Durable, soft kidswear.', 'vendor3@venora.demo']];
   const vids: number[] = [];
-  tx(() => {
-    vendors.forEach(([slug, name, desc, email], i) => {
-      const u = run(`INSERT INTO users(email,name,password_hash,role) VALUES (?,?,?,'vendor')`, email, name + ' (demo)', pw);
-      const v = run(`INSERT INTO vendors(user_id,slug,store_name,description,status,verification_info) VALUES (?,?,?,?,'verified','Demo seed vendor. Not a real business.')`, u.lastInsertRowid, slug, name, desc);
+  await tx(async () => {
+    for (const [i, [slug, name, desc, email]] of vendors.entries()) {
+      const u = await run(`INSERT INTO users(email,name,password_hash,role) VALUES (?,?,?,'vendor')`, email, name + ' (demo)', pw);
+      const v = await run(`INSERT INTO vendors(user_id,slug,store_name,description,status,verification_info) VALUES (?,?,?,?,'verified','Demo seed vendor. Not a real business.')`, u.lastInsertRowid, slug, name, desc);
       vids.push(Number(v.lastInsertRowid)); void i;
-    });
-    run(`INSERT INTO users(email,name,password_hash,role) VALUES ('customer@venora.demo','Demo Customer',?,'customer')`, pw);
+    }
+    await run(`INSERT INTO users(email,name,password_hash,role) VALUES ('customer@venora.demo','Demo Customer',?,'customer')`, pw);
     for (const [vi, cat, slug, en, ar, brand, art, price, sale, mat, care, colors, sizes, coll] of P) {
-      const cid = get<any>('SELECT id FROM categories WHERE slug=?', cat).id;
+      const cid = (await get<any>('SELECT id FROM categories WHERE slug=?', cat)).id;
       const desc = `${en}. ${mat}. Designed by ${brand}.`;
-      const pr = run(`INSERT INTO products(vendor_id,category_id,slug,title_en,title_ar,description_en,description_ar,brand,material,care,price_cents,sale_price_cents,collection,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'published')`,
+      const pr = await run(`INSERT INTO products(vendor_id,category_id,slug,title_en,title_ar,description_en,description_ar,brand,material,care,price_cents,sale_price_cents,collection,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'published')`,
         vids[vi], cid, slug, en, ar, desc, ar + '. ' + brand, brand, mat, care, price * 100, sale ? sale * 100 : null, coll);
       const pid = Number(pr.lastInsertRowid);
-      [0, 1, 2].forEach((v) => run('INSERT INTO product_images(product_id,url,alt,position) VALUES (?,?,?,?)', pid, artUrl(art, (C as any)[colors[0]], v), en + ' illustration ' + (v + 1), v));
+      for (const v of [0, 1, 2]) await run('INSERT INTO product_images(product_id,url,alt,position) VALUES (?,?,?,?)', pid, artUrl(art, (C as any)[colors[0]], v), en + ' illustration ' + (v + 1), v);
       for (const col of colors) for (const sz of sizes) {
         const stock = ((slug.length * 7 + sz.length * 3 + col.length) % 9) + 2;
-        run('INSERT INTO variants(product_id,sku,size,color,color_hex,stock) VALUES (?,?,?,?,?,?)', pid, `${slug.toUpperCase().slice(0, 8)}-${col.slice(0, 3).toUpperCase()}-${sz}`, sz, col[0].toUpperCase() + col.slice(1), (C as any)[col], stock);
+        await run('INSERT INTO variants(product_id,sku,size,color,color_hex,stock) VALUES (?,?,?,?,?,?)', pid, `${slug.toUpperCase().slice(0, 8)}-${col.slice(0, 3).toUpperCase()}-${sz}`, sz, col[0].toUpperCase() + col.slice(1), (C as any)[col], stock);
       }
     }
-    audit(null, 'seed.demo', 'system', null, 'demo catalog');
+    await audit(null, 'seed.demo', 'system', null, 'demo catalog');
   });
-  return { skipped: false, products: all('SELECT 1 FROM products').length };
+  return { skipped: false, products: (await all('SELECT 1 FROM products')).length };
 }

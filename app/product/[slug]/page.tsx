@@ -8,16 +8,16 @@ import { outfitFor } from '@/lib/assist';
 import { BuyBox, WishlistButton, JsonForm } from '@/components/client';
 export default async function Product({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params; const { locale, d, cur, user } = await ctx();
-  const p = get<any>(`SELECT p.*, c.audience, c.kind, v.store_name, v.slug vslug, v.status vstatus FROM products p JOIN categories c ON c.id=p.category_id JOIN vendors v ON v.id=p.vendor_id WHERE p.slug=?`, slug);
-  const own = user && get('SELECT 1 FROM vendors WHERE user_id=? AND id=?', user.id, p?.vendor_id);
+  const p = await get<any>(`SELECT p.*, c.audience, c.kind, v.store_name, v.slug vslug, v.status vstatus FROM products p JOIN categories c ON c.id=p.category_id JOIN vendors v ON v.id=p.vendor_id WHERE p.slug=?`, slug);
+  const own = user && await get('SELECT 1 FROM vendors WHERE user_id=? AND id=?', user.id, p?.vendor_id);
   if (!p || ((p.status !== 'published' || p.vstatus !== 'verified') && user?.role !== 'admin' && !own)) notFound();
-  const imgs = all<any>('SELECT * FROM product_images WHERE product_id=? ORDER BY position', p.id);
-  const variants = all<any>('SELECT id,size,color,color_hex,stock FROM variants WHERE product_id=? ORDER BY id', p.id);
-  const reviews = all<any>('SELECT r.*, u.name FROM reviews r JOIN users u ON u.id=r.user_id WHERE product_id=? ORDER BY r.id DESC', p.id);
+  const imgs = await all<any>('SELECT * FROM product_images WHERE product_id=? ORDER BY position', p.id);
+  const variants = await all<any>('SELECT id,size,color,color_hex,stock FROM variants WHERE product_id=? ORDER BY id', p.id);
+  const reviews = await all<any>('SELECT r.*, u.name FROM reviews r JOIN users u ON u.id=r.user_id WHERE product_id=? ORDER BY r.id DESC', p.id);
   const avg = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
-  const eff = effPrice(p); const outfit = outfitFor(p.id);
-  const saved = !!(user && get('SELECT 1 FROM wishlist WHERE user_id=? AND product_id=?', user.id, p.id));
-  const canReview = user && get(`SELECT 1 FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN variants v ON v.id=oi.variant_id WHERE o.user_id=? AND v.product_id=? AND oi.fulfilment='delivered'`, user.id, p.id);
+  const eff = effPrice(p); const outfit = await outfitFor(p.id);
+  const saved = !!(user && await get('SELECT 1 FROM wishlist WHERE user_id=? AND product_id=?', user.id, p.id));
+  const canReview = user && await get(`SELECT 1 FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN variants v ON v.id=oi.variant_id WHERE o.user_id=? AND v.product_id=? AND oi.fulfilment='delivered'`, user.id, p.id);
   const total = variants.reduce((s, v) => s + v.stock, 0);
   return (<div className="space-y-16">
     {p.status !== 'published' && <p className="bg-sand p-3 text-sm">Preview: this product is {p.status} and not visible to shoppers.</p>}

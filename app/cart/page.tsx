@@ -5,7 +5,7 @@ import { money } from '@/lib/i18n';
 import { QtyControl } from '@/components/client';
 export default async function Cart({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const u = await needUser('/cart'); const { locale, d, cur } = await ctx(); const sp = await searchParams;
-  let q; let err = ''; try { q = quote(u.id, sp.code); } catch (e: any) { err = e.message; q = quote(u.id); }
+  let q; let err = ''; try { q = await quote(u.id, sp.code); } catch (e: any) { err = e.message; q = await quote(u.id); }
   return (<div className="max-w-4xl mx-auto"><h1 className="h-serif text-4xl mb-8">{d.cart}</h1>
     {q.lines.length === 0 ? <p>{d.empty} <Link className="underline" href="/shop">{d.shop}</Link></p> : <>
       <div className="divide-y divide-ink/10">{q.lines.map((l: any) => (<div key={l.variant_id} className="flex gap-4 py-4">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={l.image} alt="" className="w-24 h-28 object-cover bg-sand" />

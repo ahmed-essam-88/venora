@@ -18,26 +18,26 @@ export function passwordProblem(pw: string): string | null {
   return null;
 }
 
-export function createSession(userId: number) {
+export async function createSession(userId: number) {
   const token = crypto.randomBytes(32).toString('base64url');
   const exp = new Date(Date.now() + TTL_DAYS * 864e5).toISOString();
-  run('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)', sha(token), userId, exp);
+  await run('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)', sha(token), userId, exp);
   return { token, maxAge: TTL_DAYS * 86400 };
 }
-export function userForToken(token?: string | null): User | null {
+export async function userForToken(token?: string | null): Promise<User | null> {
   if (!token) return null;
-  const row = get<any>(`SELECT u.id,u.email,u.name,u.role,u.locale,u.disabled,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?`, sha(token));
+  const row = await get<any>(`SELECT u.id,u.email,u.name,u.role,u.locale,u.disabled,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?`, sha(token));
   if (!row || row.disabled || new Date(row.expires_at) < new Date()) return null;
   return { id: row.id, email: row.email, name: row.name, role: row.role, locale: row.locale, disabled: row.disabled };
 }
-export function destroySession(token: string) { run('DELETE FROM sessions WHERE token_hash=?', sha(token)); }
+export async function destroySession(token: string) { await run('DELETE FROM sessions WHERE token_hash=?', sha(token)); }
 
 /** Simple brute-force throttle: 8 failures / 15 min per key. */
-export function throttled(key: string) {
+export async function throttled(key: string) {
   const since = Date.now() - 15 * 60e3;
-  run('DELETE FROM login_attempts WHERE at < ?', since);
-  return all('SELECT 1 FROM login_attempts WHERE key=? AND at>=?', key, since).length >= 8;
+  await run('DELETE FROM login_attempts WHERE at < ?', since);
+  return (await all('SELECT 1 FROM login_attempts WHERE key=? AND at>=?', key, since)).length >= 8;
 }
-export const recordFailure = (key: string) => run('INSERT INTO login_attempts(key,at) VALUES (?,?)', key, Date.now());
+export const recordFailure = async (key: string) => await run('INSERT INTO login_attempts(key,at) VALUES (?,?)', key, Date.now());
 
 export const cookieOpts = (maxAge: number) => ({ httpOnly: true, sameSite: 'lax' as const, secure: process.env.COOKIE_SECURE === '1' || !!process.env.VERCEL, path: '/', maxAge });

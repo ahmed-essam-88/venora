@@ -1,9 +1,11 @@
 import { cookies } from 'next/headers';
 import { COOKIE, userForToken, type Role, type User } from './auth.ts';
 import { get } from './db.ts';
+import { ensureReady } from './boot.ts';
 
 export async function currentUser(): Promise<User | null> {
-  return userForToken((await cookies()).get(COOKIE)?.value);
+  await ensureReady();
+  return await userForToken((await cookies()).get(COOKIE)?.value);
 }
 export async function requireRole(...roles: Role[]): Promise<User> {
   const u = await currentUser();
@@ -11,12 +13,13 @@ export async function requireRole(...roles: Role[]): Promise<User> {
   if (roles.length && !roles.includes(u.role)) throw new HttpError(403, 'Not allowed');
   return u;
 }
-export function vendorOf(u: User) { return get<any>('SELECT * FROM vendors WHERE user_id=?', u.id); }
+export async function vendorOf(u: User) { return await get<any>('SELECT * FROM vendors WHERE user_id=?', u.id); }
 export class HttpError extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
 
 export function api(handler: (req: Request, ctx: any) => Promise<any>) {
   return async (req: Request, ctx: any) => {
     try {
+      await ensureReady();
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         const o = req.headers.get('origin'); const h = req.headers.get('host');
         if (o && h && new URL(o).host !== h) throw new HttpError(403, 'Cross-origin request blocked');

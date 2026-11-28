@@ -3,7 +3,7 @@ import { requireRole, HttpError } from '@/lib/session';
 import { invoiceData } from '@/lib/shop';
 export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) {
   let u; try { u = await requireRole(); } catch { return new Response('Sign in required', { status: 401 }); }
-  const d = invoiceData(Number((await ctx.params).id));
+  const d = await invoiceData(Number((await ctx.params).id));
   if (!d || (u.role !== 'admin' && d.order.user_id !== u.id)) return new Response('Not found', { status: 404 });
   const doc = new PDFDocument({ margin: 50 }); const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));

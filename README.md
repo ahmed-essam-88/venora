@@ -1,6 +1,6 @@
 # VENORA
 
-Premium multi-vendor fashion marketplace. Next.js 15 + React 19 + TypeScript + Tailwind CSS, self-hosted auth, SQLite (built into Node 22, no native build). Arabic and English with RTL. **No paid service is required to run it.**
+Premium multi-vendor fashion marketplace. Next.js 15 + React 19 + TypeScript + Tailwind CSS, self-hosted auth, PostgreSQL (hosted Neon free tier via `DATABASE_URL`, or PGlite = Postgres in WASM for local use, no install). Arabic and English with RTL. **No paid service is required to run it.**
 
 ## What works (tested, see `npm test` and `docs/TESTING.md`)
 
@@ -16,7 +16,7 @@ Premium multi-vendor fashion marketplace. Next.js 15 + React 19 + TypeScript + T
 - No real carrier integration: tracking numbers are typed in by the seller.
 - Demo catalogue images are generated illustrations, not photographs.
 - Email notifications are not sent (no free email provider is configured). Status is visible in the app.
-- PostgreSQL: a schema port is in `migrations/postgres/` but the app code uses SQLite and the port has not been run. See `docs/DATABASE.md`.
+- Database: PostgreSQL only. With `DATABASE_URL` set it uses that server (live demo: Neon free plan, no card). Without it, local runs use PGlite stored in `data/pglite`. See `docs/DATABASE.md`.
 
 ## Quick start
 

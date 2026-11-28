@@ -9,7 +9,7 @@ import { LocaleToggle, LogoutButton } from './client';
 export async function Shell({ locale, children }: { locale: Locale; children: React.ReactNode }) {
   await ensureReady();
   const d = t(locale); const u = await currentUser();
-  const n = u ? get<any>('SELECT COALESCE(SUM(qty),0) n FROM cart_items WHERE user_id=?', u.id).n : 0;
+  const n = u ? (await get<any>('SELECT COALESCE(SUM(qty),0) n FROM cart_items WHERE user_id=?', u.id)).n : 0;
   void all;
   return (<>
     {isDemo() && <div className="bg-clay text-paper text-center text-xs py-2 px-4">{d.demo}</div>}

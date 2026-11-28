@@ -6,10 +6,10 @@ import { ProductCard } from '@/components/ProductCard';
 const Q = `SELECT p.*, c.audience, (SELECT url FROM product_images WHERE product_id=p.id ORDER BY position LIMIT 1) image FROM products p JOIN categories c ON c.id=p.category_id JOIN vendors v ON v.id=p.vendor_id WHERE p.status='published' AND v.status='verified'`;
 export default async function Home() {
   const { locale, d, cur, user } = await ctx();
-  const fresh = all<any>(Q + ' ORDER BY p.id DESC LIMIT 8');
-  const winter = all<any>(Q + ` AND p.collection='winter' LIMIT 4`);
-  const rec = recommendFor(user?.id ?? null, 4);
-  const saved = new Set(user ? all<any>('SELECT product_id FROM wishlist WHERE user_id=?', user.id).map((r) => r.product_id) : []);
+  const fresh = await all<any>(Q + ' ORDER BY p.id DESC LIMIT 8');
+  const winter = await all<any>(Q + ` AND p.collection='winter' LIMIT 4`);
+  const rec = await recommendFor(user?.id ?? null, 4);
+  const saved = new Set(user ? (await all<any>('SELECT product_id FROM wishlist WHERE user_id=?', user.id)).map((r) => r.product_id) : []);
   return (<div className="space-y-20">
     <section className="grid md:grid-cols-2 gap-8 items-center">
       <div className="fade-up"><p className="text-xs tracking-[0.4em] uppercase text-clay mb-4">Autumn / Winter 2026</p>

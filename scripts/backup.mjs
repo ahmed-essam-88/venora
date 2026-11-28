@@ -1,8 +1,8 @@
-// Consistent online backup of the SQLite database + uploads. Usage: npm run backup  (restore: see docs/OPERATIONS.md)
+// Backup. Hosted Postgres (DATABASE_URL): use `pg_dump "$DATABASE_URL" > backup.sql` (or your host's snapshots).
+// Local PGlite: copies the data directory (stop the app first). Usage: npm run backup
 import fs from 'node:fs'; import path from 'node:path';
-const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
-const dir = process.env.DATA_DIR || path.join(process.cwd(), 'data'); const file = process.env.DATABASE_FILE || path.join(dir, 'venora.db');
+if (process.env.DATABASE_URL) { console.log('DATABASE_URL is set. Run: pg_dump "$DATABASE_URL" > backup.sql'); process.exit(0); }
+const dir = process.env.DATA_DIR || path.join(process.cwd(), 'data');
 const out = path.join(process.cwd(), 'backups', new Date().toISOString().replace(/[:.]/g, '-')); fs.mkdirSync(out, { recursive: true });
-const db = new DatabaseSync(file); db.exec(`VACUUM INTO '${path.join(out, 'venora.db').replace(/'/g, "''")}'`); db.close();
-const up = path.join(dir, 'uploads'); if (fs.existsSync(up)) fs.cpSync(up, path.join(out, 'uploads'), { recursive: true });
+for (const n of ['pglite', 'uploads']) { const p = path.join(dir, n); if (fs.existsSync(p)) fs.cpSync(p, path.join(out, n), { recursive: true }); }
 console.log('backup written to', out);
