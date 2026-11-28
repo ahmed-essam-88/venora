@@ -1,0 +1,10 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 bg-ink text-paper px-5 py-2.5 text-sm font-medium tracking-wide hover:bg-clay transition-colors disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-2 border border-ink/30 px-4 py-2 text-sm hover:border-ink transition-colors; }
+  .input { @apply w-full border border-ink/25 bg-white px-3 py-2 text-sm focus:outline-none focus:border-ink; }
+  .card { @apply bg-white border border-ink/10 p-5; }
+  .h-serif { @apply font-serif tracking-tight; }
+}
+.fade-up { animation: fadeUp .6s ease both; } @keyframes fadeUp { from { opacity: 0; transform: translateY(14px);} to { opacity: 1; transform: none; } }
+.zoom img { transition: transform .6s ease; } .zoom:hover img { transform: scale(1.05); }

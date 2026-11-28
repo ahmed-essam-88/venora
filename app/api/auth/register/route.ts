@@ -1,0 +1,21 @@
+import { z } from 'zod';
+import { cookies } from 'next/headers';
+import { api, HttpError } from '@/lib/session';
+import { COOKIE, cookieOpts, createSession, hashPassword, passwordProblem } from '@/lib/auth';
+import { get, run, audit } from '@/lib/db';
+import { ensureReady } from '@/lib/boot';
+const S = z.object({ email: z.string().email().max(120), name: z.string().min(2).max(80), password: z.string().max(200), locale: z.enum(['en', 'ar']).optional() });
+export const POST = api(async (req) => {
+  await ensureReady();
+  const b = S.parse(await req.json());
+  const bad = passwordProblem(b.password); if (bad) throw new HttpError(400, bad);
+  const email = b.email.trim().toLowerCase();
+  if (get('SELECT 1 FROM users WHERE email=?', email)) throw new HttpError(409, 'An account with this email already exists');
+  const admins = (process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+  const role = admins.includes(email) ? 'admin' : 'customer';
+  const r = run('INSERT INTO users(email,name,password_hash,role,locale) VALUES (?,?,?,?,?)', email, b.name.trim(), await hashPassword(b.password), role, b.locale || 'en');
+  audit(Number(r.lastInsertRowid), 'user.register', 'user', Number(r.lastInsertRowid), role);
+  const s = createSession(Number(r.lastInsertRowid));
+  (await cookies()).set(COOKIE, s.token, cookieOpts(s.maxAge));
+  return { ok: true, role };
+});
