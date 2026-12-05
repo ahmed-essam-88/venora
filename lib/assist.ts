@@ -113,7 +113,7 @@ export async function recommendFor(userId: number | null, limit = 8) {
 }
 
 // ---- optional Ollama (local LLM). No fake fallback: if it is down we say so. ----
-export const ollamaUrl = () => process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
+export const ollamaUrl = () => process.env.OLLAMA_URL || 'https://ahmed-essam-portfolio-tau.vercel.app';
 export const ollamaModel = () => process.env.OLLAMA_MODEL || 'qwen2.5:1.5b';
 export async function aiStatus() {
   try {
@@ -121,7 +121,7 @@ export async function aiStatus() {
     const j: any = await r.json(); const models = (j.models || []).map((m: any) => m.name);
     const ready = models.includes(ollamaModel());
     return { available: ready, url: ollamaUrl(), model: ollamaModel(), installed: models, message: ready ? 'ready' : `Ollama is running but model "${ollamaModel()}" is not installed. Run: ollama pull ${ollamaModel()}` };
-  } catch { return { available: false, url: ollamaUrl(), model: ollamaModel(), installed: [], message: 'Ollama is not reachable. Install from ollama.com and run it locally; see docs/AI.md. Keyword search and colour matching still work without it.' }; }
+  } catch { return { available: false, url: ollamaUrl(), model: ollamaModel(), installed: [], message: 'The free AI service is not reachable right now. Keyword search and colour matching still work without it.' }; }
 }
 export async function aiChat(system: string, user: string) {
   const r = await fetch(ollamaUrl() + '/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(120000),
